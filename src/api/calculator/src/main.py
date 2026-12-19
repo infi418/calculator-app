@@ -319,7 +319,8 @@ async def ensure_role(env, user_id: str, role_slug: str) -> None:
     await (
         env.DB.prepare(
             "INSERT OR IGNORE INTO user_role_bindings "
-            "(user_id, role_id, assigned_by) VALUES (?, ?, ?)"
+            "(user_id, role_id, assigned_by, assigned_at) "
+            "VALUES (?, ?, ?, datetime('now'))"
         )
         .bind(user_id, role_id, user_id)
         .run()
@@ -705,7 +706,8 @@ async def assign_role(user_id: str, body: RoleAssignIn, request: Request):
     await (
         env.DB.prepare(
             "INSERT INTO user_role_bindings "
-            "(user_id, role_id, assigned_by) VALUES (?, ?, ?)"
+            "(user_id, role_id, assigned_by, assigned_at) "
+            "VALUES (?, ?, ?, datetime('now'))"
         )
         .bind(user_id, role_id, actor["id"])
         .run()
@@ -849,8 +851,8 @@ async def toggle_role_feature(
         await (
             env.DB.prepare(
                 "INSERT INTO role_feature_actions "
-                "(role_id, feature_id, action, updated_by) "
-                "VALUES (?, ?, ?, ?)"
+                "(role_id, feature_id, action, updated_by, updated_at) "
+                "VALUES (?, ?, ?, ?, datetime('now'))"
             )
             .bind(role_id, feature_id, body.action, actor["id"])
             .run()
