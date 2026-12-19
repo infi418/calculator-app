@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "calculator-api-py",
+  "main": "src/main.py",
+  "compatibility_date": "2026-12-06",
+  "compatibility_flags": ["python_workers"],
+  "d1_databases": [
+    {
+      // "DB" is how the Python code reaches the database: env.DB
+      "binding": "DB",
+      // Same database as the JavaScript Worker in ../../../wrangler.jsonc
+      "database_name": "calculator-db",
+      // Printed by: npx wrangler d1 create calculator-db
+      "database_id": "85a98d80-1f73-440a-ae82-5e9ce4e11646"
+    }
+  ]
+}

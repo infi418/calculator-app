@@ -1,0 +1,12 @@
+# Copy to .dev.vars for local Worker auth testing:
+#   cp .dev.vars.example .dev.vars
+#
+# Deployed secrets:
+#   npx wrangler secret put AUTH_SECRET
+#   npx wrangler secret put ADMIN_ID
+
+# Random secret used to sign HS256 JWTs (openssl rand -hex 32)
+AUTH_SECRET=replace-with-a-long-random-string
+
+# Login ID that is always treated as admin (default: admin)
+ADMIN_ID=admin

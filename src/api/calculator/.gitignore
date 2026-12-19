@@ -1,0 +1,6 @@
+.venv/
+src/vendor/
+python_modules/
+.wrangler/
+__pycache__/
+.venv-workers/

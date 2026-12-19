@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "calculator-api",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+  "d1_databases": [
+    {
+      // "DB" is how the Worker code reaches the database: env.DB
+      "binding": "DB",
+      "database_name": "calculator-db",
+      // Printed by: npx wrangler d1 create calculator-db
+      "database_id": "85a98d80-1f73-440a-ae82-5e9ce4e11646"
+    }
+  ]
+}

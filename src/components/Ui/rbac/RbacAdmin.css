@@ -1,0 +1,258 @@
+.rbac {
+  --card-bg: #1b1d27;
+  --card-text: #f3f4f6;
+  --muted: #9ca3af;
+  --line: rgba(255, 255, 255, 0.08);
+  --accent: #a855f7;
+
+  width: min(100%, 820px);
+  box-sizing: border-box;
+  padding: 24px;
+  border-radius: 28px;
+  background: var(--card-bg);
+  color: var(--card-text);
+  border: 1px solid var(--line);
+  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.45);
+  text-align: left;
+}
+
+.rbac-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.rbac-header h1 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.rbac-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #12131a;
+  border: 1px solid var(--line);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.rbac-tab {
+  min-width: 96px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rbac-tab.active {
+  background: #2a2d3b;
+  color: #f3f4f6;
+}
+
+.rbac-tab:hover:not(.active) {
+  color: #e5e7eb;
+}
+
+.rbac-error {
+  margin: 0 0 14px;
+  color: #f87171;
+  font-size: 0.9rem;
+}
+
+.rbac-empty,
+.rbac-loading {
+  margin: 0;
+  color: var(--muted);
+}
+
+.rbac-table-wrap,
+.rbac-perm-table-wrap {
+  overflow-x: auto;
+}
+
+.rbac-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rbac-table th,
+.rbac-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.rbac-table th {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rbac-user,
+.rbac-perm {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rbac-user strong,
+.rbac-perm strong {
+  overflow-wrap: anywhere;
+}
+
+.rbac-user span,
+.rbac-perm span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.rbac-uuid {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem !important;
+  opacity: 0.85;
+}
+
+.rbac-you {
+  margin-left: 6px;
+  color: #c084fc;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.rbac-role-select {
+  min-width: 120px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0f1017;
+  color: #f3f4f6;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rbac-role-select:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.rbac-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rbac-role-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #232636;
+  overflow: hidden;
+}
+
+.rbac-role-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rbac-role-card-header strong {
+  text-transform: capitalize;
+  font-size: 1rem;
+}
+
+.rbac-role-card-header span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.rbac-perm-table th:not(:first-child),
+.rbac-perm-table td:not(:first-child) {
+  width: 72px;
+  text-align: center;
+}
+
+.rbac-na {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.rbac-switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #3f4458;
+  cursor: pointer;
+  transition: background 0.18s ease;
+  vertical-align: middle;
+}
+
+.rbac-switch.on {
+  background: var(--accent);
+}
+
+.rbac-switch:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.rbac-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.rbac-switch.on .rbac-switch-knob {
+  transform: translateX(18px);
+}
+
+.rbac-role-select:focus-visible,
+.rbac-tab:focus-visible,
+.rbac-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .rbac {
+    padding: 18px;
+    border-radius: 22px;
+  }
+
+  .rbac-header {
+    flex-direction: column;
+  }
+
+  .rbac-tabs {
+    width: 100%;
+  }
+
+  .rbac-tab {
+    flex: 1;
+  }
+}

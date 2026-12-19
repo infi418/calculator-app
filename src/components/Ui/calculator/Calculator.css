@@ -1,0 +1,360 @@
+/* ---------- Calculator card ---------- */
+.calculator {
+  /* local palette so the card looks great in light and dark mode */
+  --card-bg: #1b1d27;
+  --card-text: #f3f4f6;
+  --muted: #9ca3af;
+  --key-bg: #2a2d3b;
+  --key-text: #f3f4f6;
+  --op-bg: #7c3aed;
+  --op-bg-2: #a855f7;
+  --equals-bg: #10b981;
+  --equals-bg-2: #34d399;
+  --clear-bg: #ef4444;
+  --clear-bg-2: #f87171;
+
+  width: min(100%, 360px);
+  box-sizing: border-box;
+  padding: 24px;
+  border-radius: 28px;
+  background: var(--card-bg);
+  color: var(--card-text);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 30px 60px -15px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* ---------- Display ---------- */
+.display {
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: #0f1017;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.display input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--card-text);
+  font-family: var(--mono);
+  font-size: 2rem;
+  font-weight: 500;
+  text-align: right;
+  caret-color: transparent;
+}
+
+.display input::placeholder {
+  color: #4b5563;
+}
+
+.save-error {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: #f87171;
+  overflow-wrap: anywhere;
+}
+
+.result {
+  margin-top: 6px;
+  min-height: 1.6em;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 1.15rem;
+  color: var(--op-bg-2);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Keypad ---------- */
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.buttons button {
+  padding: 18px 0;
+  border: none;
+  border-radius: 16px;
+  background: var(--key-bg);
+  color: var(--key-text);
+  font: inherit;
+  font-size: 1.4rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    filter 0.15s ease;
+}
+
+.buttons button:hover {
+  filter: brightness(1.2);
+}
+
+.buttons button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.buttons button:focus-visible {
+  outline: 2px solid var(--op-bg-2);
+  outline-offset: 2px;
+}
+
+/* Operators: the last key of each row (/, *, -, +) */
+.buttons button:nth-child(4n) {
+  background: linear-gradient(135deg, var(--op-bg), var(--op-bg-2));
+  color: #fff;
+}
+
+/* Equals: 15th key */
+.buttons button:nth-child(15) {
+  background: linear-gradient(135deg, var(--equals-bg), var(--equals-bg-2));
+  color: #fff;
+}
+
+/* Clear: full-width bottom key */
+.buttons .clear {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, var(--clear-bg), var(--clear-bg-2));
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-size: 1.1rem;
+}
+
+/* ---------- History button (top right corner of the page) ---------- */
+.history-toggle {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: #1b1d27;
+  color: #f3f4f6;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.4);
+  transition:
+    transform 0.1s ease,
+    filter 0.15s ease;
+}
+
+.history-toggle:hover {
+  filter: brightness(1.25);
+}
+
+.history-toggle:active {
+  transform: scale(0.96);
+}
+
+.history-toggle:focus-visible {
+  outline: 2px solid #a855f7;
+  outline-offset: 2px;
+}
+
+/* ---------- History panel (slides in from the right) ---------- */
+.history-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.history-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.history-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 101;
+  width: min(360px, 90vw);
+  box-sizing: border-box;
+  padding: 24px;
+  overflow-y: auto;
+  text-align: left;
+  background: #1b1d27;
+  color: #f3f4f6;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: -20px 0 50px -10px rgba(0, 0, 0, 0.5);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform 0.3s ease,
+    visibility 0.3s;
+}
+
+.history-panel.open {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.history-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #f3f4f6;
+}
+
+.history-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-clear {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.history-clear:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.history-clear:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.history-close {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: #2a2d3b;
+  color: #f3f4f6;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.history-close:hover {
+  filter: brightness(1.25);
+}
+
+.history-close:focus-visible,
+.history-clear:focus-visible {
+  outline: 2px solid #a855f7;
+  outline-offset: 2px;
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Each entry is stacked: expression, then result, then time.
+   Long values wrap inside the card instead of squeezing each other. */
+.history-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #232636;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.history-expression {
+  font-family: var(--mono);
+  color: #d1d5db;
+  word-break: break-all;
+}
+
+.history-result {
+  font-family: var(--mono);
+  color: #c084fc;
+  text-align: right;
+  word-break: break-all;
+}
+
+.history-creator {
+  font-size: 0.75rem;
+  color: #9ca3af;
+}
+
+.history-time {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.history-empty,
+.history-error {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #9ca3af;
+}
+
+.history-error {
+  color: #f87171;
+}
+
+/* ---------- Small screens ---------- */
+@media (max-width: 400px) {
+  .calculator {
+    padding: 18px;
+    border-radius: 22px;
+  }
+
+  .display input {
+    font-size: 1.6rem;
+  }
+
+  .buttons {
+    gap: 10px;
+  }
+
+  .buttons button {
+    padding: 16px 0;
+    font-size: 1.25rem;
+  }
+}
