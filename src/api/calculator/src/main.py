@@ -48,6 +48,34 @@ def new_uuid() -> str:
     return str(uuid.uuid4())
 
 
+async def write_audit(
+    env,
+    actor_id: str,
+    action: str,
+    entity_type: str,
+    entity_id: str = "",
+    detail: dict | str | None = None,
+) -> str:
+    """Persist who changed what (actor_id = users.id UUID)."""
+    audit_id = new_uuid()
+    if detail is None:
+        detail_text = ""
+    elif isinstance(detail, str):
+        detail_text = detail
+    else:
+        detail_text = json.dumps(detail)
+    await (
+        env.DB.prepare(
+            "INSERT INTO audit_log "
+            "(id, actor_id, action, entity_type, entity_id, detail) "
+            "VALUES (?, ?, ?, ?, ?, ?)"
+        )
+        .bind(audit_id, actor_id, action, entity_type, entity_id, detail_text)
+        .run()
+    )
+    return audit_id
+
+
 def env_secret(env, name: str) -> str | None:
     value = getattr(env, name, None)
     if value is None:
@@ -290,10 +318,19 @@ async def ensure_role(env, user_id: str, role_slug: str) -> None:
         return
     await (
         env.DB.prepare(
-            "INSERT OR IGNORE INTO user_role_bindings (user_id, role_id) VALUES (?, ?)"
+            "INSERT OR IGNORE INTO user_role_bindings "
+            "(user_id, role_id, assigned_by) VALUES (?, ?, ?)"
         )
-        .bind(user_id, role_id)
+        .bind(user_id, role_id, user_id)
         .run()
+    )
+    await write_audit(
+        env,
+        user_id,
+        "assign_role",
+        "user_role_bindings",
+        user_id,
+        {"role_slug": role_slug, "role_id": role_id, "via": "ensure_role"},
     )
 
 
@@ -581,14 +618,40 @@ async def clear_calculations(request: Request):
     user = await enforce_feature(request, FEATURE_CALCULATOR, ACTION_DELETE)
     env = request.scope["env"]
     if can_view_all_history(user):
+        count_row = await env.DB.prepare(
+            "SELECT COUNT(*) AS n FROM calculations"
+        ).first()
+        scope = "all"
         await env.DB.prepare("DELETE FROM calculations").run()
     else:
+        count_row = await (
+            env.DB.prepare(
+                "SELECT COUNT(*) AS n FROM calculations WHERE created_by = ?"
+            )
+            .bind(user["id"])
+            .first()
+        )
+        scope = "own"
         await (
             env.DB.prepare("DELETE FROM calculations WHERE created_by = ?")
             .bind(user["id"])
             .run()
         )
-    return {"ok": True}
+    deleted = int(to_python(count_row).get("n") or 0) if count_row else 0
+    audit_id = await write_audit(
+        env,
+        user["id"],
+        "clear_history",
+        "calculations",
+        "",
+        {"scope": scope, "deleted": deleted},
+    )
+    return {
+        "ok": True,
+        "cleared_by": user["id"],
+        "deleted": deleted,
+        "audit_id": audit_id,
+    }
 
 
 @app.get("/api/admin/users")
@@ -641,16 +704,26 @@ async def assign_role(user_id: str, body: RoleAssignIn, request: Request):
     )
     await (
         env.DB.prepare(
-            "INSERT INTO user_role_bindings (user_id, role_id) VALUES (?, ?)"
+            "INSERT INTO user_role_bindings "
+            "(user_id, role_id, assigned_by) VALUES (?, ?, ?)"
         )
-        .bind(user_id, role_id)
+        .bind(user_id, role_id, actor["id"])
         .run()
+    )
+    audit_id = await write_audit(
+        env,
+        actor["id"],
+        "assign_role",
+        "user_role_bindings",
+        user_id,
+        {"role_slug": body.role_slug, "role_id": role_id},
     )
     return {
         "ok": True,
         "user_id": user_id,
         "role_slug": body.role_slug,
-        "assigned_by": actor["email"],
+        "assigned_by": actor["id"],
+        "audit_id": audit_id,
     }
 
 
@@ -767,10 +840,19 @@ async def toggle_role_feature(
     if body.enabled:
         await (
             env.DB.prepare(
-                "INSERT OR IGNORE INTO role_feature_actions "
-                "(role_id, feature_id, action) VALUES (?, ?, ?)"
+                "DELETE FROM role_feature_actions "
+                "WHERE role_id = ? AND feature_id = ? AND action = ?"
             )
             .bind(role_id, feature_id, body.action)
+            .run()
+        )
+        await (
+            env.DB.prepare(
+                "INSERT INTO role_feature_actions "
+                "(role_id, feature_id, action, updated_by) "
+                "VALUES (?, ?, ?, ?)"
+            )
+            .bind(role_id, feature_id, body.action, actor["id"])
             .run()
         )
     else:
@@ -783,6 +865,20 @@ async def toggle_role_feature(
             .run()
         )
 
+    audit_id = await write_audit(
+        env,
+        actor["id"],
+        "toggle_feature",
+        "role_feature_actions",
+        f"{role_id}:{feature_id}:{body.action}",
+        {
+            "role_slug": role_slug,
+            "feature_key": body.feature_key,
+            "action": body.action,
+            "enabled": body.enabled,
+        },
+    )
+
     return {
         "ok": True,
         "role_id": role_id,
@@ -791,7 +887,8 @@ async def toggle_role_feature(
         "feature_key": body.feature_key,
         "action": body.action,
         "enabled": body.enabled,
-        "updated_by": actor["email"],
+        "updated_by": actor["id"],
+        "audit_id": audit_id,
     }
 
 

@@ -43,14 +43,18 @@ CREATE TABLE IF NOT EXISTS role_feature_actions (
   role_id     TEXT NOT NULL,
   feature_id  TEXT NOT NULL,
   action      TEXT NOT NULL CHECK (action IN ('read', 'write', 'update', 'delete')),
+  updated_by  TEXT NOT NULL DEFAULT '',
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (role_id, feature_id, action),
   FOREIGN KEY (role_id) REFERENCES roles(id),
   FOREIGN KEY (feature_id) REFERENCES features(id)
 );
 
 CREATE TABLE IF NOT EXISTS user_role_bindings (
-  user_id TEXT NOT NULL,
-  role_id TEXT NOT NULL,
+  user_id     TEXT NOT NULL,
+  role_id     TEXT NOT NULL,
+  assigned_by TEXT NOT NULL DEFAULT '',
+  assigned_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (user_id, role_id),
   FOREIGN KEY (user_id) REFERENCES users(id),
   FOREIGN KEY (role_id) REFERENCES roles(id)
@@ -90,3 +94,13 @@ INSERT OR IGNORE INTO role_feature_actions (role_id, feature_id, action) VALUES
   ('a0000000-0000-4000-8000-000000000002', 'b0000000-0000-4000-8000-000000000002', 'write'),
   ('a0000000-0000-4000-8000-000000000002', 'b0000000-0000-4000-8000-000000000002', 'update'),
   ('a0000000-0000-4000-8000-000000000002', 'b0000000-0000-4000-8000-000000000002', 'delete');
+-- Who performed create/update/delete style changes (actor_id = users.id UUID).
+CREATE TABLE IF NOT EXISTS audit_log (
+  id          TEXT PRIMARY KEY,
+  actor_id    TEXT NOT NULL,
+  action      TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id   TEXT NOT NULL DEFAULT '',
+  detail      TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);

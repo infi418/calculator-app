@@ -19,11 +19,13 @@
     "api:deploy": "wrangler deploy",
     "db:schema:calculator:local": "cd src/api/calculator && npx wrangler d1 execute calculator-db --local --file=../../../schema/calculator.sql",
     "db:schema:iam:local": "cd src/api/calculator && npx wrangler d1 execute calculator-db --local --file=../../../schema/iam.sql",
-    "db:schema:local": "npm run db:schema:calculator:local && npm run db:schema:iam:local",
+    "db:schema:audit:local": "cd src/api/calculator && npx wrangler d1 execute calculator-db --local --file=../../../schema/audit.sql",
+    "db:schema:local": "npm run db:schema:calculator:local && npm run db:schema:iam:local && npm run db:schema:audit:local && npm run db:migrate:actor",
     "db:schema": "wrangler d1 execute calculator-db --remote --file=schema.sql",
     "db:shell": "bash scripts/local-sqlite.sh",
     "db:query": "bash scripts/local-sqlite.sh",
-    "db:migrate:uuid": "python3 scripts/migrate_to_uuid.py"
+    "db:migrate:uuid": "python3 scripts/migrate_to_uuid.py",
+    "db:migrate:actor": "python3 scripts/migrate_actor_audit.py"
   },
   "dependencies": {
     "react": "^19.3.1",

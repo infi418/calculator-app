@@ -33,14 +33,18 @@ CREATE TABLE IF NOT EXISTS role_feature_actions (
   role_id     TEXT NOT NULL,
   feature_id  TEXT NOT NULL,
   action      TEXT NOT NULL CHECK (action IN ('read', 'write', 'update', 'delete')),
+  updated_by  TEXT NOT NULL DEFAULT '',
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (role_id, feature_id, action),
   FOREIGN KEY (role_id) REFERENCES roles(id),
   FOREIGN KEY (feature_id) REFERENCES features(id)
 );
 
 CREATE TABLE IF NOT EXISTS user_role_bindings (
-  user_id TEXT NOT NULL,
-  role_id TEXT NOT NULL,
+  user_id     TEXT NOT NULL,
+  role_id     TEXT NOT NULL,
+  assigned_by TEXT NOT NULL DEFAULT '',
+  assigned_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (user_id, role_id),
   FOREIGN KEY (user_id) REFERENCES users(id),
   FOREIGN KEY (role_id) REFERENCES roles(id)
