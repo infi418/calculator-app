@@ -188,6 +188,49 @@ function RbacAdmin({ user, onUserChange }: RbacAdminProps) {
     }
   }
 
+  const deleteUser = async (target: ManagedUser) => {
+    if (target.id === user.id) {
+      setError('You cannot delete your own account.')
+      return
+    }
+    const label = target.name || target.username || target.email
+    if (
+      !window.confirm(
+        `Remove ${label}?\n\nTheir UUID stays in users_history; calculator rows move to calculations_history.`,
+      )
+    ) {
+      return
+    }
+
+    setSavingKey(`delete:${target.id}`)
+    setError('')
+    try {
+      const res = await apiFetch(
+        `/api/admin/users/${encodeURIComponent(target.id)}`,
+        { method: 'DELETE' },
+      )
+      if (!res.ok) {
+        let detail =
+          res.status === 403
+            ? 'Missing iam.delete — cannot remove users.'
+            : `Could not delete user (status ${res.status}).`
+        try {
+          const body = (await res.json()) as { detail?: string }
+          if (body.detail) detail = body.detail
+        } catch {
+          /* keep default */
+        }
+        setError(detail)
+        return
+      }
+      setUsers((prev) => prev.filter((u) => u.id !== target.id))
+    } catch {
+      setError('Could not reach the calculator API.')
+    } finally {
+      setSavingKey(null)
+    }
+  }
+
   const toggleFeatureAction = async (
     role: ManagedRole,
     feature: RoleFeatureRow,
@@ -313,12 +356,16 @@ function RbacAdmin({ user, onUserChange }: RbacAdminProps) {
                   <tr>
                     <th>User</th>
                     <th>Role</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {users.map((row) => {
                     const role = row.roles[0] ?? roleSlugs[0] ?? 'guest'
                     const isYou = row.id === user.id
+                    const busy =
+                      savingKey === `user:${row.id}` ||
+                      savingKey === `delete:${row.id}`
                     return (
                       <tr key={row.id}>
                         <td>
@@ -335,7 +382,7 @@ function RbacAdmin({ user, onUserChange }: RbacAdminProps) {
                           <select
                             className="rbac-role-select"
                             value={role}
-                            disabled={savingKey === `user:${row.id}`}
+                            disabled={busy}
                             aria-label={`Role for ${row.email}`}
                             onChange={(e) =>
                               void assignRole(row, e.target.value)
@@ -347,6 +394,23 @@ function RbacAdmin({ user, onUserChange }: RbacAdminProps) {
                               </option>
                             ))}
                           </select>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="rbac-delete-btn"
+                            disabled={busy || isYou}
+                            title={
+                              isYou
+                                ? 'You cannot delete your own account'
+                                : 'Remove user'
+                            }
+                            onClick={() => void deleteUser(row)}
+                          >
+                            {savingKey === `delete:${row.id}`
+                              ? 'Removing…'
+                              : 'Delete'}
+                          </button>
                         </td>
                       </tr>
                     )

@@ -76,6 +76,106 @@ async def write_audit(
     return audit_id
 
 
+async def write_users_history(
+    env,
+    *,
+    user_id: str,
+    username: str,
+    email: str,
+    name: str,
+    event: str,
+    actor_id: str = "",
+    detail: dict | str | None = None,
+) -> str:
+    """Append-only identity record (survives user delete)."""
+    hist_id = new_uuid()
+    if detail is None:
+        detail_text = ""
+    elif isinstance(detail, str):
+        detail_text = detail
+    else:
+        detail_text = json.dumps(detail)
+    await (
+        env.DB.prepare(
+            "INSERT INTO users_history "
+            "(id, user_id, username, email, name, event, actor_id, detail) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+        .bind(
+            hist_id,
+            user_id,
+            username or "",
+            email or "",
+            name or "",
+            event,
+            actor_id or "",
+            detail_text,
+        )
+        .run()
+    )
+    return hist_id
+
+
+async def archive_calculations(
+    env,
+    *,
+    archived_by: str,
+    archive_reason: str,
+    created_by: str | None = None,
+) -> int:
+    """Copy live calculation rows into calculations_history (keeps creator UUID)."""
+    if created_by:
+        info = await (
+            env.DB.prepare(
+                "SELECT c.id, c.expression, c.result, c.created_at, c.created_by, "
+                "COALESCE(u.username, '') AS username, "
+                "COALESCE(u.email, '') AS email, "
+                "COALESCE(u.name, '') AS name "
+                "FROM calculations c "
+                "LEFT JOIN users u ON u.id = c.created_by "
+                "WHERE c.created_by = ?"
+            )
+            .bind(created_by)
+            .run()
+        )
+    else:
+        info = await env.DB.prepare(
+            "SELECT c.id, c.expression, c.result, c.created_at, c.created_by, "
+            "COALESCE(u.username, '') AS username, "
+            "COALESCE(u.email, '') AS email, "
+            "COALESCE(u.name, '') AS name "
+            "FROM calculations c "
+            "LEFT JOIN users u ON u.id = c.created_by"
+        ).run()
+
+    rows = [to_python(row) for row in to_python(info.results)]
+    for row in rows:
+        await (
+            env.DB.prepare(
+                "INSERT INTO calculations_history "
+                "(id, calculation_id, expression, result, created_by, "
+                "created_by_username, created_by_email, created_by_name, "
+                "original_created_at, archived_by, archive_reason) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            )
+            .bind(
+                new_uuid(),
+                row["id"],
+                row["expression"],
+                row["result"],
+                row.get("created_by") or "",
+                row.get("username") or "",
+                row.get("email") or "",
+                row.get("name") or "",
+                row.get("created_at") or "",
+                archived_by,
+                archive_reason,
+            )
+            .run()
+        )
+    return len(rows)
+
+
 def env_secret(env, name: str) -> str | None:
     value = getattr(env, name, None)
     if value is None:
@@ -444,6 +544,7 @@ async def root():
             "DELETE /api/calculations": "clear (calculator.delete; own rows unless iam.read)",
             "GET /api/admin/users": "list users (iam.read)",
             "PUT /api/admin/users/{id}/role": "assign role (iam.update)",
+            "DELETE /api/admin/users/{id}": "remove user (iam.delete; archives UUID history)",
             "GET /api/admin/roles": "role feature matrix (iam.read)",
             "PUT /api/admin/roles/{slug}/features": "toggle feature CRUD (iam.update)",
         },
@@ -500,6 +601,25 @@ async def register(body: RegisterIn, request: Request):
                 .bind(user_uuid, username, email, name, password_hash)
                 .run()
             )
+
+        profile = await (
+            env.DB.prepare(
+                "SELECT id, username, email, name FROM users WHERE id = ?"
+            )
+            .bind(user_uuid)
+            .first()
+        )
+        profile_row = to_python(profile) if profile else {}
+        await write_users_history(
+            env,
+            user_id=user_uuid,
+            username=str(profile_row.get("username") or username),
+            email=str(profile_row.get("email") or ""),
+            name=str(profile_row.get("name") or ""),
+            event="signup" if not existing else "password_set",
+            actor_id=user_uuid,
+            detail={"role": role},
+        )
 
         await ensure_role(env, user_uuid, role)
         user = await user_payload(env, user_uuid)
@@ -568,6 +688,29 @@ async def create_calculation(body: CalculationIn, request: Request):
         .bind(calc_id, body.expression, body.result, user["id"])
         .run()
     )
+    # Permanent ledger row (UUID + identity) even if live history is cleared later.
+    await (
+        env.DB.prepare(
+            "INSERT INTO calculations_history "
+            "(id, calculation_id, expression, result, created_by, "
+            "created_by_username, created_by_email, created_by_name, "
+            "original_created_at, archived_by, archive_reason) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)"
+        )
+        .bind(
+            new_uuid(),
+            calc_id,
+            body.expression,
+            body.result,
+            user["id"],
+            user.get("username") or "",
+            user.get("email") or "",
+            user.get("name") or "",
+            user["id"],
+            "create",
+        )
+        .run()
+    )
     return {"id": calc_id, "created_by": user["id"]}
 
 
@@ -619,38 +762,36 @@ async def clear_calculations(request: Request):
     user = await enforce_feature(request, FEATURE_CALCULATOR, ACTION_DELETE)
     env = request.scope["env"]
     if can_view_all_history(user):
-        count_row = await env.DB.prepare(
-            "SELECT COUNT(*) AS n FROM calculations"
-        ).first()
         scope = "all"
+        archived = await archive_calculations(
+            env, archived_by=user["id"], archive_reason="clear_history"
+        )
         await env.DB.prepare("DELETE FROM calculations").run()
     else:
-        count_row = await (
-            env.DB.prepare(
-                "SELECT COUNT(*) AS n FROM calculations WHERE created_by = ?"
-            )
-            .bind(user["id"])
-            .first()
-        )
         scope = "own"
+        archived = await archive_calculations(
+            env,
+            archived_by=user["id"],
+            archive_reason="clear_history",
+            created_by=user["id"],
+        )
         await (
             env.DB.prepare("DELETE FROM calculations WHERE created_by = ?")
             .bind(user["id"])
             .run()
         )
-    deleted = int(to_python(count_row).get("n") or 0) if count_row else 0
     audit_id = await write_audit(
         env,
         user["id"],
         "clear_history",
         "calculations",
         "",
-        {"scope": scope, "deleted": deleted},
+        {"scope": scope, "deleted": archived},
     )
     return {
         "ok": True,
         "cleared_by": user["id"],
-        "deleted": deleted,
+        "deleted": archived,
         "audit_id": audit_id,
     }
 
@@ -725,6 +866,80 @@ async def assign_role(user_id: str, body: RoleAssignIn, request: Request):
         "user_id": user_id,
         "role_slug": body.role_slug,
         "assigned_by": actor["id"],
+        "audit_id": audit_id,
+    }
+
+
+@app.delete("/api/admin/users/{user_id}")
+async def delete_user(user_id: str, request: Request):
+    actor = await enforce_iam(request, ACTION_DELETE)
+    env = request.scope["env"]
+
+    if user_id == actor["id"]:
+        raise HTTPException(
+            status_code=400, detail="You cannot delete your own account."
+        )
+
+    target = await (
+        env.DB.prepare(
+            "SELECT id, username, email, name FROM users WHERE id = ?"
+        )
+        .bind(user_id)
+        .first()
+    )
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+    target_row = to_python(target)
+
+    archived_calcs = await archive_calculations(
+        env,
+        archived_by=actor["id"],
+        archive_reason="user_delete",
+        created_by=user_id,
+    )
+    await (
+        env.DB.prepare("DELETE FROM calculations WHERE created_by = ?")
+        .bind(user_id)
+        .run()
+    )
+    await (
+        env.DB.prepare("DELETE FROM user_role_bindings WHERE user_id = ?")
+        .bind(user_id)
+        .run()
+    )
+
+    hist_id = await write_users_history(
+        env,
+        user_id=user_id,
+        username=str(target_row.get("username") or ""),
+        email=str(target_row.get("email") or ""),
+        name=str(target_row.get("name") or ""),
+        event="delete",
+        actor_id=actor["id"],
+        detail={"archived_calculations": archived_calcs},
+    )
+
+    await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user_id).run()
+
+    audit_id = await write_audit(
+        env,
+        actor["id"],
+        "delete_user",
+        "users",
+        user_id,
+        {
+            "username": target_row.get("username"),
+            "email": target_row.get("email"),
+            "users_history_id": hist_id,
+            "archived_calculations": archived_calcs,
+        },
+    )
+    return {
+        "ok": True,
+        "deleted_user_id": user_id,
+        "deleted_by": actor["id"],
+        "users_history_id": hist_id,
+        "archived_calculations": archived_calcs,
         "audit_id": audit_id,
     }
 
