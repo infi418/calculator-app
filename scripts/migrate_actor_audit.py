@@ -59,18 +59,11 @@ def main() -> None:
             """
         )
         print("  audit_log ready")
+        # SQLite ALTER TABLE only allows constant defaults (not datetime('now')).
         add_column(conn, "user_role_bindings", "assigned_by TEXT NOT NULL DEFAULT ''")
-        add_column(
-            conn,
-            "user_role_bindings",
-            "assigned_at TEXT NOT NULL DEFAULT (datetime('now'))",
-        )
+        add_column(conn, "user_role_bindings", "assigned_at TEXT NOT NULL DEFAULT ''")
         add_column(conn, "role_feature_actions", "updated_by TEXT NOT NULL DEFAULT ''")
-        add_column(
-            conn,
-            "role_feature_actions",
-            "updated_at TEXT NOT NULL DEFAULT (datetime('now'))",
-        )
+        add_column(conn, "role_feature_actions", "updated_at TEXT NOT NULL DEFAULT ''")
         conn.commit()
     finally:
         conn.close()
